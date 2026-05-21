@@ -1,0 +1,54 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: gamevault-postgres
+    restart: always
+    environment:
+      POSTGRES_USER: gamevault_admin
+      POSTGRES_PASSWORD: super-secure-db-password-99
+      POSTGRES_DB: gamevault_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gamevault_admin -d gamevault_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: gamevault-api
+    restart: always
+    ports:
+      - "5000:5000"
+    environment:
+      - PORT=5000
+      - DATABASE_URL=postgresql://gamevault_admin:super-secure-db-password-99@db:5432/gamevault_db?schema=public
+      - JWT_SECRET=super-secret-gamevault-jwt-key
+      - NODE_ENV=production
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: gamevault-web
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:5000
+      - NODE_ENV=production
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:

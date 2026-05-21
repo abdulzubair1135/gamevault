@@ -1,0 +1,218 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  USER
+  MODERATOR
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  BANNED
+}
+
+enum PlatformType {
+  STEAM
+  EPIC
+  PLAYSTORE
+  APPSTORE
+  UBISOFT
+  XBOX
+  PLAYSTATION
+  NINTENDO
+  AMAZON
+}
+
+enum EarningSource {
+  AFFILIATE
+  AD
+  SPONSOR
+}
+
+enum EarningStatus {
+  PENDING
+  CONFIRMED
+}
+
+enum AdType {
+  BANNER
+  VIDEO
+  POPUP
+  NATIVE
+}
+
+model User {
+  id                String       @id @default(uuid())
+  email             String       @unique
+  username          String       @unique
+  passwordHash      String
+  role              Role         @default(USER)
+  status            UserStatus   @default(ACTIVE)
+  twoFactorEnabled  Boolean      @default(false)
+  twoFactorSecret   String?
+  wishlist          Wishlist[]
+  favorites         Favorite[]
+  clicks            ClickTracking[]
+  blogs             Blog[]
+  auditLogs         AuditLog[]
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+}
+
+model Game {
+  id                String          @id @default(uuid())
+  title             String
+  slug              String          @unique
+  description       String
+  coverImage        String
+  bannerImage       String
+  trailerUrl        String?
+  rating            Float           @default(0.0)
+  releaseYear       Int
+  isFeatured        Boolean         @default(false)
+  isFree            Boolean         @default(false)
+  views             Int             @default(0)
+  downloadsCount    Int             @default(0)
+  systemReqMin      String?         // JSON or string formatted system specs
+  systemReqRec      String?         // JSON or string formatted system specs
+  categories        GameCategory[]
+  affiliateLinks    AffiliateLink[]
+  clickLogs         ClickTracking[]
+  wishlists         Wishlist[]
+  favorites         Favorite[]
+  reviews           Review[]
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+}
+
+model Category {
+  id        String          @id @default(uuid())
+  name      String          @unique
+  slug      String          @unique
+  games     GameCategory[]
+}
+
+model GameCategory {
+  gameId     String
+  categoryId String
+  game       Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([gameId, categoryId])
+}
+
+model AffiliateLink {
+  id           String          @id @default(uuid())
+  gameId       String
+  platform     PlatformType
+  url          String
+  clicksCount  Int             @default(0)
+  game         Game            @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  clicks       ClickTracking[]
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+}
+
+model ClickTracking {
+  id              String         @id @default(uuid())
+  affiliateLinkId String
+  gameId          String
+  userId          String?
+  clickId         String         @unique // Generated unique click tracing token
+  ipAddress       String?
+  device          String?
+  country         String?
+  referrer        String?
+  utmSource       String?
+  utmMedium       String?
+  utmCampaign     String?
+  affiliateLink   AffiliateLink  @relation(fields: [affiliateLinkId], references: [id], onDelete: Cascade)
+  game            Game           @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  user            User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt       DateTime       @default(now())
+}
+
+model Earning {
+  id          String        @id @default(uuid())
+  amount      Float
+  source      EarningSource
+  referenceId String?       // Link to ClickTracking or AdPlacement
+  status      EarningStatus @default(PENDING)
+  date        DateTime      @default(now())
+  notes       String?
+}
+
+model AdPlacement {
+  id          String      @id @default(uuid())
+  name        String      @unique // e.g. "LANDING_HERO", "SIDEBAR_BANNER", "POPUP_PROMO"
+  adType      AdType
+  scriptCode  String      // Ad tags or mock HTML scripts
+  isActive    Boolean     @default(true)
+  impressions Int         @default(0)
+  clicks      Int         @default(0)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+}
+
+model Blog {
+  id          String    @id @default(uuid())
+  title       String
+  slug        String    @unique
+  content     String
+  summary     String
+  bannerImage String
+  authorId    String
+  views       Int       @default(0)
+  author      User      @relation(fields: [authorId], references: [id])
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Review {
+  id        String   @id @default(uuid())
+  gameId    String
+  username  String
+  rating    Float
+  comment   String
+  game      Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+}
+
+model Wishlist {
+  id        String   @id @default(uuid())
+  userId    String
+  gameId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  game      Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, gameId])
+}
+
+model Favorite {
+  id        String   @id @default(uuid())
+  userId    String
+  gameId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  game      Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, gameId])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  action    String
+  userId    String?
+  details   String
+  ipAddress String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+}
